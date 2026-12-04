@@ -60,6 +60,18 @@ button:disabled{opacity:.4}
 .line.next{background:#2f2410;outline:1px solid var(--acc);outline-offset:-1px}
 .line.now{background:#1c2a1e}
 .line.sel{background:#2b2520}
+.line.rt{background:#2f2410}
+.rtbar{display:none;position:sticky;top:var(--navh,64px);z-index:4;background:#2a1c08;border:2px solid var(--acc);border-radius:14px;padding:8px 10px;margin:0 0 10px;box-shadow:0 6px 18px rgba(0,0,0,.5)}
+.rtbar.on{display:block}
+.rtbar .t1{font-weight:700;color:var(--acc);font-size:13px}
+.rtbar .t2{font-size:20px;line-height:1.3;margin:2px 0 6px;font-family:"EB Garamond","Noto Serif Hebrew","David","FreeSerif",serif}
+.rtbar .t3{font-size:12px;color:var(--mut);margin-top:5px}
+.rtbar .rb{display:flex;gap:8px}
+.rtbar #rtTap{flex:1;height:64px;font-size:22px;font-weight:800;border-radius:14px;border:none;background:linear-gradient(180deg,#f0c36d,#c8963a);color:#2a1d07;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.rtbar #rtTap:active{filter:brightness(1.15)}
+.next.rt{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
+.acts .rtrow{flex-basis:100%;display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding-top:6px}
+.acts .rtrow input{width:70px;padding:8px 6px}
 .acts{display:flex;flex-wrap:wrap;gap:6px;padding:6px 10px 10px;background:#2b2520;border-bottom:1px solid #1d1914}
 .acts button{padding:6px 9px;font-size:13px}
 /* preview */
@@ -74,6 +86,10 @@ video{width:100%;max-width:540px;display:block;margin:8px auto;border-radius:10p
 .prow.off{opacity:.45}
 .prow img{width:52px;height:52px;object-fit:cover;border-radius:8px;border:1px solid #3a322b;flex:none}
 .prow .nm{flex:1;min-width:0;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prow.ln{flex-wrap:wrap}
+.prow .lsel{flex-basis:100%;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.prow .lsel label{margin:0;font-size:12px;min-width:44px}
+.prow .lsel select{flex:1;min-width:0;padding:8px 6px;font-size:13px}
 .prow input[type=number]{width:68px;flex:none;padding:8px 6px}
 .prow button{padding:6px 9px;flex:none}
 input.clr{width:100%;height:46px;padding:3px;background:#120f0c;border:1px solid #3a322b;border-radius:10px}
@@ -126,12 +142,28 @@ details summary{cursor:pointer;color:var(--acc);padding:4px 0}
     <input type="email" id="email" placeholder="you@example.com">
   </div>
 
+  <div class="card">
+    <h2>Save &amp; open a whole project</h2>
+    <p class="mut" style="margin:0 0 6px">One file with your lyrics, timings, settings and <b>all pictures</b> (cover + slideshow). Open it later to keep editing.</p>
+    <label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="projAudio" style="width:auto"> Also include the audio (makes the file much bigger)</label>
+    <div class="btns">
+      <button id="saveProj" class="pri">Save project (.json)</button>
+      <span class="file-btn"><button type="button">Open project (.json)</button><input type="file" id="loadProj" accept=".json,application/json"></span>
+    </div>
+  </div>
+
   <div class="btns"><button class="pri" data-go="sync">Next: tap-sync →</button></div>
   <div class="btns"><button class="dng" id="resetAll">Clear everything saved in this browser</button></div>
 </section>
 
 <!-- ============ SYNC ============ -->
 <section id="s-sync" class="screen">
+  <div class="rtbar" id="rtbar">
+    <div class="t1" id="rtT1"></div>
+    <div class="t2" id="rtT2" dir="auto"></div>
+    <div class="rb"><button id="rtTap" type="button">TAP</button><button id="rtPlay" type="button" style="width:74px">⏸</button><button id="rtStop" type="button" class="dng" style="width:74px">Stop</button></div>
+    <div class="t3">Audio restarted a little before the previous line. Tap the moment this line begins. It stops by itself after the last line of the range.</div>
+  </div>
   <div class="card">
     <div class="tbar">
       <button id="sPlay" class="pri" style="min-width:74px">▶ Play</button>
@@ -164,7 +196,7 @@ details summary{cursor:pointer;color:var(--acc);padding:4px 0}
     <h2>Timings</h2>
     <div class="btns">
       <button id="saveJson">Save timings (.json)</button>
-      <span class="file-btn"><button type="button">Load timings (.json)</button><input type="file" id="loadJson" accept=".json,application/json"></span>
+      <span class="file-btn"><button type="button">Load timings / project (.json)</button><input type="file" id="loadJson" accept=".json,application/json"></span>
     </div>
     <div class="btns">
       <button id="expLrc">Export .lrc</button>
@@ -195,14 +227,42 @@ details summary{cursor:pointer;color:var(--acc);padding:4px 0}
   <div class="card">
     <h2>Pictures (slideshow)</h2>
     <p class="mut" style="margin:0 0 6px">The cover shows full-size at the start and at the end. While the words play, these pictures take turns, each staying as long as you set.</p>
+    <label>How the pictures are timed</label>
+    <select id="slideMode"><option value="secs">By seconds: each picture stays as long as you set</option><option value="line">By line: you choose the line where each picture begins and ends</option></select>
+    <label>How one picture changes into the next</label>
+    <select id="transSel"><option value="fade">Crossfade</option><option value="black">Fade through black</option><option value="slide">Slide in</option><option value="zoom">Zoom in</option><option value="wipe">Wipe</option><option value="auto">Auto (smart): picks by how different the pictures look</option></select>
+    <label>Change takes: <span id="transDV"></span></label><input type="range" id="transDur" min="0.3" max="3" step="0.1">
+    <div id="lineLoad"><div class="btns" style="margin-top:8px"><span class="file-btn"><button type="button">Load lyrics + timings (.json)</button><input type="file" id="loadProj2" accept=".json,application/json"></span></div>
+    <div class="mut" id="lineInfo" style="margin:4px 0 6px"></div>
+    <div class="btns"><button id="autoPlace" type="button">Spread my pictures evenly over the song</button></div></div>
     <div id="picList"></div>
     <div class="btns"><span class="file-btn"><button type="button" class="pri">+ Add pictures…</button><input type="file" id="picFiles" accept="image/*" multiple></span></div>
-    <div class="row2" style="margin-top:8px">
+    <div class="row2" id="secRow" style="margin-top:8px">
       <div><label>Set every picture to (seconds)</label><input type="number" id="allDur" min="1" max="600" step="1" value="12"></div>
       <div><label>&nbsp;</label><button id="allDurBtn" style="width:100%">Apply to all</button></div>
     </div>
     <label style="display:flex;gap:8px;align-items:center;margin-top:10px;color:var(--ink)"><input type="checkbox" id="slideCover" style="width:auto"> Use the cover as the first slide</label>
-    <label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="slideLoop" style="width:auto"> After the last picture, start again from the first</label>
+    <label id="loopRow" style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="slideLoop" style="width:auto"> After the last picture, start again from the first</label>
+  </div>
+
+  <div class="card">
+    <h2>AI helpers (optional)</h2>
+    <details id="aiPanel">
+      <summary style="cursor:pointer"><b>Set up</b> <span class="mut" id="aiState">· off</span></summary>
+      <label style="display:flex;gap:8px;align-items:center;color:var(--ink);margin-top:10px"><input type="checkbox" id="lvAiOn" style="width:auto"> <b>Use AI</b> (master switch)</label>
+      <label>Your Anthropic API key</label>
+      <input type="password" id="lvAiKey" placeholder="paste your key here (starts with sk-ant-)" autocomplete="off">
+      <div class="btns"><button id="lvAiTest" type="button">Test key</button><button id="lvAiForget" type="button">Forget key</button><button id="lvAiCopyMW" type="button">Use the key from Melody Weaver</button></div>
+      <label>AI model</label>
+      <select id="lvAiModel"><option value="claude-haiku-4-5-20251001">Fast and cheapest (Haiku)</option><option value="claude-sonnet-5-5">Smarter, a bit more per use (Sonnet)</option></select>
+      <div class="mut" id="lvAiStatus" style="margin-top:6px"></div>
+      <p class="mut" style="margin:6px 0 0">Your key stays only in this browser and is never in the app file. When you press an AI button, your lyrics (and, for placing, small copies of your pictures) are sent to Anthropic, and it costs a small amount on your account (about a cent or two). With AI off, nothing leaves your device.</p>
+    </details>
+    <div class="btns" style="margin-top:10px"><button id="aiPlaceBtn" class="pri" type="button">✨ Place my pictures on the lyrics (AI)</button></div>
+    <p class="mut" style="margin:0 0 8px">AI looks at each picture and your lyrics, then picks where each one starts and how it changes in. You can change any of it afterwards.</p>
+    <div class="btns"><button id="aiIdeasBtn" type="button">✨ Picture ideas for each stanza (AI)</button></div>
+    <p class="mut" style="margin:0">AI cannot search the web for you. It writes what to look for: keywords for free photo sites, or a prompt for an image maker.</p>
+    <div id="aiOut" style="margin-top:8px"></div>
   </div>
 
   <div class="card">
@@ -393,7 +453,7 @@ const aud = $('#aud');
 const S = {
   title: '', artist: 'Songs of Wisdom · Jonathan Sigal', credit: '', email: '',
   lyrics: '', lines: [], nextIdx: 0,
-  opt: { shape: 'sq', layout: 'full', splitPos: 'top', fit: 'fit', slideCover: true, slideLoop: true, coverDur: 15, picDim: 0, panel: 'box', panelColor: '#000000', panelAlpha: 0.55, textColor: '#fff4dc', font: 'classic', size: 60, dim: 0.5, introHold: 3, outroStart: null, outroLen: 6, lastHold: 8, offset: 0.12, lead: 0.4 }
+  opt: { shape: 'sq', layout: 'full', splitPos: 'top', fit: 'fit', slideCover: true, slideLoop: true, slideMode: 'secs', trans: 'fade', transDur: 1, coverDur: 15, picDim: 0, panel: 'box', panelColor: '#000000', panelAlpha: 0.55, textColor: '#fff4dc', font: 'classic', size: 60, dim: 0.5, introHold: 3, outroStart: null, outroLen: 6, lastHold: 8, offset: 0.12, lead: 0.4 }
 };
 let audioBlob = null, audioName = '', audioUrl = null, duration = 0;
 let coverBlob = null, coverImg = null, coverC = null, coverPic = null, coverName = '', coverUrl = '';
@@ -526,7 +586,10 @@ function makePic(img) {
     const [w, hh] = dims(l), n = document.createElement('canvas'); n.width = w; n.height = hh;
     const x = n.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(c, 0, 0, w, hh); c = n;
   }
-  return { src, blur: c };
+  let lum = 0.5;
+  try { const t8 = document.createElement('canvas'); t8.width = t8.height = 8; const x8 = t8.getContext('2d'); x8.drawImage(c, 0, 0, 8, 8);
+    const d = x8.getImageData(0, 0, 8, 8).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) / 255; lum = s / 64; } catch (e) { }
+  return { src, blur: c, lum };
 }
 function buildAssets() {
   if (!coverPic) { coverC = null; return; }
@@ -557,6 +620,15 @@ function getPlan() {
   if (!pl.length && coverPic) pl.push({ pic: coverPic, dur: 10 });
   return (_plan = pl);
 }
+const TRANS = { fade: 'Crossfade', black: 'Fade through black', slide: 'Slide in', zoom: 'Zoom in', wipe: 'Wipe', auto: 'Auto (smart)' };
+function transFor(pic, before) {   // how the change INTO `pic` looks -> {st, d}
+  let st = (pic && pic.trans) || S.opt.trans, d = S.opt.transDur;
+  if (st === 'auto') {   // smart rule: very different brightness -> dip through black, otherwise a gentle crossfade
+    const dl = Math.abs(((before && before.lum) ?? 0.5) - ((pic && pic.lum) ?? 0.5));
+    if (dl > 0.3) { st = 'black'; d = Math.max(d, 1.4); } else { st = 'fade'; d = Math.max(d, 1.2); }
+  }
+  return { st, d };
+}
 function slideAt(tt) {   // -> {a, b, mix}: plan indexes, b fades in over a
   const plan = getPlan(), n = plan.length;
   if (!n) return null;
@@ -567,13 +639,38 @@ function slideAt(tt) {   // -> {a, b, mix}: plan indexes, b fades in over a
   for (let i = 0; i < n; i++) {
     const end = acc + plan[i].dur;
     if (x < end) {
-      const nxt = i + 1 < n ? i + 1 : (loop ? 0 : null), fd = Math.min(1, plan[i].dur / 2);
-      return { a: i, b: nxt, mix: nxt == null ? 0 : ease(clamp01((x - (end - fd)) / fd)) };
+      const nxt = i + 1 < n ? i + 1 : (loop ? 0 : null), tr = nxt == null ? { st: 'fade', d: 1 } : transFor(plan[nxt].pic, plan[i].pic), fd = Math.min(tr.d, plan[i].dur / 2);
+      return { a: i, b: nxt, tr: tr.st, mix: nxt == null ? 0 : ease(clamp01((x - (end - fd)) / fd)) };
     }
     acc = end;
   }
   return { a: n - 1, b: null, mix: 0 };
 }
+/* ---- slideshow by line: each picture begins/ends at a chosen lyric line ---- */
+function slideAtLines(t, T) {   // -> same shape as slideAt, but with the picture objects in the plan array replaced by a private plan
+  const base = coverPic && S.opt.slideCover ? coverPic : null;
+  const ents = [];
+  for (const p of extras) {
+    if (p.startLine == null || p.startLine >= S.lines.length) continue;
+    const st = T.t[p.startLine]; if (st == null) continue;
+    let en = Infinity;
+    if (p.endLine != null && p.endLine >= p.startLine) en = T.t[p.endLine + 1] != null && p.endLine + 1 < S.lines.length ? T.t[p.endLine + 1] : T.outro;
+    ents.push({ pic: p, st, en });
+  }
+  ents.sort((a, b) => a.st - b.st);
+  const first = ents.length ? ents[0].pic : null, baseP = base || first || coverPic;
+  const picAt = x => { let cur = null; for (const e of ents) if (e.st <= x && x < e.en) cur = e; return cur ? cur.pic : baseP; };
+  const bounds = []; ents.forEach(e => { bounds.push(e.st); if (isFinite(e.en)) bounds.push(e.en); });
+  let b = -Infinity; for (const x of bounds) if (x <= t && x > b) b = x;
+  const after = picAt(t), plan = [{ pic: after }];
+  if (isFinite(b) && b > 0.01) {
+    const before = picAt(b - 0.001), tr = transFor(after, before), mix = ease(clamp01((t - b) / tr.d));
+    if (before !== after && mix < 1) { _linePlan = [{ pic: before }, { pic: after }]; return { a: 0, b: 1, mix, tr: tr.st, line: true }; }
+  }
+  _linePlan = plan; return { a: 0, b: null, mix: 0, line: true };
+}
+let _linePlan = null;
+
 /* ---- layout geometry (design space is designW x 1080) ---- */
 function geom() {
   const DW = designW(), H = 1080, o = S.opt;
@@ -730,16 +827,27 @@ function drawCredits(ctx, a) {
 }
 function drawScene(ctx, t, T) {   // the picture layer for the chosen layout (slideshow + backdrop)
   const o = S.opt, G = geom(), DW = designW(), plan = getPlan();
-  const sl = slideAt(Math.max(0, t - T.fadeStart));
+  const sl = o.slideMode === 'line' ? slideAtLines(t, T) : slideAt(Math.max(0, t - T.fadeStart));
   if (!sl) { ctx.fillStyle = '#14110e'; ctx.fillRect(0, 0, DW, 1080); return; }
-  const list = [[plan[sl.a].pic, 1]];
-  if (sl.b != null && sl.mix > 0) list.push([plan[sl.b].pic, sl.mix]);
-  const each = fn => { list.forEach(([p, a]) => { ctx.globalAlpha = a; fn(p); }); ctx.globalAlpha = 1; };
-  if (o.layout === 'blur') { each(p => drawBlurBg(ctx, p, 0, 0, DW, 1080)); return; }
+  const pl = sl.line ? _linePlan : plan, A = pl[sl.a].pic, B = sl.b != null && sl.mix > 0 ? pl[sl.b].pic : null;
+  const R = o.layout === 'split' ? G.pic : { x: 0, y: 0, w: DW, h: 1080 };
   if (o.layout === 'split') { ctx.fillStyle = o.panelColor; ctx.fillRect(G.txt.x, G.txt.y, G.txt.w, G.txt.h); }
-  else if (DW > 1080) each(p => drawBlurBg(ctx, p, 0, 0, DW, 1080));
   else { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, DW, 1080); }
-  each(p => drawPicIn(ctx, p, G.pic));
+  const layer = p => { if (o.layout === 'blur') drawBlurBg(ctx, p, 0, 0, DW, 1080); else { if (o.layout !== 'split' && DW > 1080) drawBlurBg(ctx, p, 0, 0, DW, 1080); drawPicIn(ctx, p, G.pic); } };
+  const clip = (x, y, w, hh) => { ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, hh); ctx.clip(); };
+  if (!B) { layer(A); return; }
+  const m = sl.mix, st = sl.tr || 'fade';
+  if (st === 'black') {
+    if (m < 0.5) { layer(A); ctx.globalAlpha = m * 2; ctx.fillStyle = '#000'; ctx.fillRect(R.x, R.y, R.w, R.h); ctx.globalAlpha = 1; }
+    else { ctx.fillStyle = '#000'; ctx.fillRect(R.x, R.y, R.w, R.h); ctx.globalAlpha = m * 2 - 1; layer(B); ctx.globalAlpha = 1; }
+  } else if (st === 'slide') {
+    layer(A); clip(R.x, R.y, R.w, R.h); ctx.translate((1 - m) * R.w, 0); layer(B); ctx.restore();
+  } else if (st === 'zoom') {
+    layer(A); clip(R.x, R.y, R.w, R.h); const s = 1.14 - 0.14 * m, cx = R.x + R.w / 2, cy = R.y + R.h / 2;
+    ctx.globalAlpha = m; ctx.translate(cx, cy); ctx.scale(s, s); ctx.translate(-cx, -cy); layer(B); ctx.restore(); ctx.globalAlpha = 1;
+  } else if (st === 'wipe') {
+    layer(A); clip(R.x, R.y, R.w * m, R.h); layer(B); ctx.restore();
+  } else { layer(A); ctx.globalAlpha = m; layer(B); ctx.globalAlpha = 1; }
 }
 function drawFrame(ctx, W, t) {   // W = pixel HEIGHT; pixel width = W * designW() / 1080
   const T = getT(), DW = designW(), o = S.opt; curK = W / 1080;
@@ -777,6 +885,7 @@ async function ensureFonts() {
    UI: navigation + setup
    ========================================================= */
 function go(name) {
+  if (name === 'preview') setTimeout(() => { try { renderPics(); } catch (e) { } }, 0);
   if (rendering) return toast('Rendering in progress…');
   if (screen === 'sync' || screen === 'preview') { if (!aud.paused) aud.pause(); }
   screen = name; tailStart = null;
@@ -871,12 +980,28 @@ function tap() {
   if (aud.paused) return toast('Press play first');
   if (S.nextIdx >= S.lines.length) return toast('All lines are timed ✓ — check the list or go to Preview');
   const t = Math.max(0, aud.currentTime - S.opt.offset * aud.playbackRate);
+  const tapped = S.nextIdx;
   S.lines[S.nextIdx].time = Math.round(t * 1000) / 1000;
   S.nextIdx++; selIdx = null;
   invalidateT(); save(); renderList(); updateLyricsInfo(); updateSyncLive(true);
   const b = $('#tap'); b.classList.add('flash'); setTimeout(() => b.classList.remove('flash'), 90);
+  if (retap && tapped >= retap.to) { const r = retap; retap = null; recomputeNext(); aud.pause(); renderList(); updateSyncLive(true); updateRetapUI(); toast('Lines ' + (r.from + 1) + '–' + (r.to + 1) + ' re-tapped ✓', 3500); return; }
   if (S.nextIdx >= S.lines.length) toast('All lines timed ✓ — now check the preview', 3500);
 }
+$('#rtTap').addEventListener('pointerdown', e => { e.preventDefault(); tap(); });
+$('#rtPlay').onclick = () => togglePlay();
+$('#rtStop').onclick = () => { retap = null; recomputeNext(); aud.pause(); renderList(); updateSyncLive(true); updateRetapUI(); toast('Re-tap stopped'); };
+let retap = null;   // {from,to}: a range of lines being re-tapped
+function updateRetapUI() {
+  const on = !!retap && S.nextIdx < S.lines.length;
+  $('#rtbar').classList.toggle('on', !!retap); $('.next').classList.toggle('rt', !!retap);
+  document.documentElement.style.setProperty('--navh', ($('nav').offsetHeight || 64) + 'px');
+  if (!retap) return;
+  $('#rtT1').textContent = 'RE-TAPPING lines ' + (retap.from + 1) + ' → ' + (retap.to + 1) + ' · tap line ' + (S.nextIdx + 1) + ' now';
+  $('#rtT2').textContent = on ? S.lines[S.nextIdx].text : '';
+  $('#rtT2').dir = on ? (S.lines[S.nextIdx].dir || dirOf(S.lines[S.nextIdx].text)) : 'ltr';
+}
+aud.addEventListener('play', () => { $('#rtPlay').textContent = '⏸'; }); aud.addEventListener('pause', () => { $('#rtPlay').textContent = '▶'; });
 $('#tap').addEventListener('pointerdown', e => { e.preventDefault(); tap(); });
 $('#tap').addEventListener('keydown', e => { if (e.code === 'Space' || e.code === 'Enter') e.preventDefault(); });
 function undo() {
@@ -900,12 +1025,13 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'k' || e.key === 'K') { e.preventDefault(); togglePlay(); }
 });
 
+const stEnd = i => { let j = i; while (j + 1 < S.lines.length && S.lines[j + 1].st === S.lines[i].st) j++; return j; };
 function renderList() {
   const list = $('#list'); list.textContent = '';
   const T = getT(); let prevSt = -1;
   S.lines.forEach((l, i) => {
     const r = document.createElement('div');
-    r.className = 'line' + (l.st !== prevSt && i > 0 ? ' gap' : '') + (l.time != null ? ' done' : '') + (i === S.nextIdx ? ' next' : '') + (i === selIdx ? ' sel' : '');
+    r.className = 'line' + (l.st !== prevSt && i > 0 ? ' gap' : '') + (l.time != null ? ' done' : '') + (i === S.nextIdx ? ' next' : '') + (retap && i >= retap.from && i <= retap.to ? ' rt' : '') + (i === selIdx ? ' sel' : '');
     prevSt = l.st; r.dataset.i = i;
     r.innerHTML = '<span class="n"></span><span class="tm"></span><span class="tx" dir="auto"></span>';
     r.children[0].textContent = i + 1;
@@ -914,7 +1040,7 @@ function renderList() {
     list.appendChild(r);
     if (i === selIdx) {
       const a = document.createElement('div'); a.className = 'acts'; a.dataset.i = i;
-      a.innerHTML = '<button data-a="hear">▶ Hear</button><button data-a="retime">Re-tap from here</button><button data-a="m1">−0.1</button><button data-a="p1">+0.1</button><button data-a="clr">Clear</button>';
+      a.innerHTML = '<button data-a="hear">▶ Hear</button><button data-a="m1">−0.1</button><button data-a="p1">+0.1</button><button data-a="clr">Clear</button><div class="rtrow"><span>Re-tap lines <b>' + (i + 1) + '</b> to</span><input type="number" id="rtEnd" min="' + (i + 1) + '" max="' + S.lines.length + '" value="' + (stEnd(i) + 1) + '"><button data-a="retime" class="pri">▶ Start re-tap</button></div>';
       list.appendChild(a);
     }
   });
@@ -925,11 +1051,12 @@ function renderList() {
 $('#list').addEventListener('click', e => {
   const b = e.target.closest('button[data-a]');
   if (b) {
-    const i = +b.parentElement.dataset.i, l = S.lines[i], a = b.dataset.a;
+    const i = +b.closest('.acts').dataset.i, l = S.lines[i], a = b.dataset.a;
     if (a === 'hear') { if (l.time != null) { seek(l.time - 1.5); if (aud.paused) togglePlay(); } }
     else if (a === 'retime') {
-      S.nextIdx = i; const p = i > 0 ? S.lines[i - 1].time : 0; seek((p == null ? l.time || 0 : p) - 1.5);
-      selIdx = null; renderList(); updateSyncLive(true); if (aud.paused) togglePlay();
+      let to = parseInt(($('#rtEnd') || {}).value, 10); if (!isFinite(to)) to = i + 1; to = Math.max(i + 1, Math.min(S.lines.length, to)) - 1;
+      retap = { from: i, to }; S.nextIdx = i; const p = i > 0 ? S.lines[i - 1].time : 0; seek(Math.max(0, (p == null ? l.time || 0 : p) - 1.5));
+      selIdx = null; renderList(); updateSyncLive(true); updateRetapUI(); window.scrollTo({ top: 0, behavior: 'smooth' }); if (aud.paused) togglePlay();
     }
     else if (a === 'm1' || a === 'p1') { if (l.time != null) { l.time = Math.max(0, Math.round((l.time + (a === 'p1' ? 0.1 : -0.1)) * 1000) / 1000); invalidateT(); save(); renderList(); } }
     else if (a === 'clr') { l.time = null; recomputeNext(); invalidateT(); save(); renderList(); updateLyricsInfo(); updateSyncLive(true); }
@@ -952,6 +1079,7 @@ function updateSyncLive(force) {
     const dd = i => i < S.lines.length ? (S.lines[i].dir || dirOf(S.lines[i].text)) : 'ltr';
     $('#nxCur').dir = dd(n); $('#nxNext').dir = dd(n + 1);
     $('#tapSub').textContent = n < S.lines.length ? 'line ' + (n + 1) + ' of ' + S.lines.length : 'done';
+    updateRetapUI();
   }
   // highlight what is being sung now
   let now = -1; S.lines.forEach((l, i) => { if (l.time != null && l.time <= t + 0.001) now = i; });
@@ -975,8 +1103,42 @@ $('#clearTimes').onclick = () => {
 $('#saveJson').onclick = () => download(new Blob([projectJSON()], { type: 'application/json' }), safeName() + '.timings.json');
 $('#loadJson').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-  try { loadProject(JSON.parse(await f.text())); toast('Timings loaded'); } catch (err) { toast('Not a valid timings file'); }
+  openProjectFile(f);
 };
+/* ---------- whole project (with pictures) ---------- */
+const b2d = b => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(b); });
+const d2f = async (d, name) => { const b = await (await fetch(d)).blob(); return new File([b], name || 'file', { type: b.type }); };
+$('#saveProj').onclick = async () => {
+  const btn = $('#saveProj'); btn.disabled = true; toast('Packing the project…');
+  try {
+    const o = JSON.parse(projectJSON()); o.kind = 'lyric-video-project';
+    o.pics = { cover: coverBlob ? { name: coverName, data: await b2d(coverBlob) } : null, extras: [] };
+    for (const p of extras) o.pics.extras.push({ name: p.name, dur: p.dur, startLine: p.startLine, endLine: p.endLine, trans: p.trans, data: await b2d(p.blob) });
+    if ($('#projAudio').checked && audioBlob) o.audio = { name: audioName, data: await b2d(audioBlob) };
+    const blob = new Blob([JSON.stringify(o)], { type: 'application/json' });
+    download(blob, safeName() + '.project.json'); toast('Project saved · ' + (blob.size / 1048576).toFixed(1) + ' MB', 3500);
+  } catch (e) { console.error(e); toast('Could not save the project'); }
+  btn.disabled = false;
+};
+async function openProjectFile(f) {
+  let o; try { o = JSON.parse(await f.text()); } catch (e) { return toast('Not a valid project file'); }
+  try {
+    loadProject(o);
+    if (o.pics) {
+      if (o.pics.cover && o.pics.cover.data) await setCover(await d2f(o.pics.cover.data, o.pics.cover.name));
+      if (Array.isArray(o.pics.extras)) {
+        extras.forEach(p => URL.revokeObjectURL(p.url)); extras = [];
+        for (const e of o.pics.extras) if (e && e.data) await addExtra(await d2f(e.data, e.name), e.dur || 12, e);
+        invalidatePlan(); saveExtras(); renderPics();
+      }
+    }
+    if (o.audio && o.audio.data) await setAudio(await d2f(o.audio.data, o.audio.name));
+    invalidateT(); invalidateLayout(); fillUI(); renderList(); updateSyncLive(true);
+    toast(o.pics ? 'Project opened' + (o.audio ? '' : ' — add the audio if it is not loaded yet') : 'Timings loaded', 4000);
+  } catch (e) { console.error(e); toast('Could not open this file'); }
+}
+$('#loadProj2').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) openProjectFile(f); };
+$('#loadProj').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) openProjectFile(f); };
 $('#expLrc').onclick = () => {
   const miss = S.lines.filter(l => l.time == null).length;
   download(new Blob([toLRC(S.lines, S.title, S.artist)], { type: 'text/plain;charset=utf-8' }), safeName() + '.lrc');
@@ -1044,12 +1206,118 @@ $('#presets').onclick = e => {
   if (S.opt.panel === 'none') S.opt.panel = 'box';
   fillLookUI(); save();
 };
+/* ---------- optional AI helpers (own API key, kept in this browser) ---------- */
+const AI_STORE = 'lyricVideoAI', aiCfg = Object.assign({ on: false, key: '', model: 'claude-haiku-4-5-20251001' }, (() => { try { return JSON.parse(localStorage.getItem(AI_STORE) || '{}'); } catch (e) { return {}; } })());
+const aiPersist = () => { try { localStorage.setItem(AI_STORE, JSON.stringify(aiCfg)); } catch (e) { } };
+function aiRefreshUi() {
+  $('#lvAiOn').checked = aiCfg.on; $('#lvAiKey').value = aiCfg.key; $('#lvAiModel').value = aiCfg.model;
+  $('#aiState').textContent = !aiCfg.on ? '· off' : (!aiCfg.key ? '· on, but no key yet' : '· on');
+}
+$('#lvAiOn').onchange = e => { aiCfg.on = e.target.checked; aiPersist(); aiRefreshUi(); };
+$('#lvAiKey').onchange = e => { aiCfg.key = e.target.value.trim(); aiPersist(); aiRefreshUi(); };
+$('#lvAiModel').onchange = e => { aiCfg.model = e.target.value; aiPersist(); };
+$('#lvAiForget').onclick = () => { aiCfg.key = ''; aiCfg.on = false; aiPersist(); aiRefreshUi(); $('#lvAiStatus').textContent = 'Key removed from this device.'; };
+$('#lvAiCopyMW').onclick = () => {
+  try { const k = (JSON.parse(localStorage.getItem('melodyWeaverAI') || '{}')).key; if (k) { aiCfg.key = k; aiPersist(); aiRefreshUi(); $('#lvAiStatus').textContent = 'Key copied from Melody Weaver.'; } else $('#lvAiStatus').textContent = 'No key found from Melody Weaver on this device. Paste it above.'; }
+  catch (e) { $('#lvAiStatus').textContent = 'Could not read it. Paste your key above.'; }
+};
+async function callClaude(system, content, maxTokens) {
+  if (!aiCfg.key) throw new Error('no API key saved');
+  const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 90000);
+  try {
+    const r = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST', signal: ctrl.signal,
+      headers: { 'content-type': 'application/json', 'x-api-key': aiCfg.key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
+      body: JSON.stringify({ model: aiCfg.model, max_tokens: maxTokens || 1500, system, messages: [{ role: 'user', content }] })
+    });
+    if (!r.ok) {
+      let m = ''; try { m = (await r.json()).error.message; } catch (e) { }
+      throw new Error(r.status === 401 ? 'the key was not accepted' : r.status === 429 ? 'too many requests or no credit left' : (m || ('error ' + r.status)));
+    }
+    return ((await r.json()).content || []).map(c => c.text || '').join('');
+  } catch (e) {
+    if (e.name === 'AbortError') throw new Error('it took too long');
+    if (e instanceof TypeError) throw new Error('could not reach the AI service');
+    throw e;
+  } finally { clearTimeout(timer); }
+}
+const aiJson = t => { const m = String(t).match(/\{[\s\S]*\}/); if (!m) throw new Error('the reply was not understood'); return JSON.parse(m[0]); };
+$('#lvAiTest').onclick = async () => {
+  aiCfg.key = $('#lvAiKey').value.trim(); aiPersist(); const n = $('#lvAiStatus');
+  if (!aiCfg.key) { n.textContent = 'Paste a key first.'; return; }
+  n.textContent = 'Testing…';
+  try { await callClaude('Reply with the single word OK.', 'Test', 10); n.textContent = '✅ The key works.'; } catch (e) { n.textContent = '❌ Did not work: ' + e.message + '.'; }
+};
+const aiClean = t => t.replace(/\{(ltr|rtl)\}/gi, '').trim().slice(0, 70);
+function aiLyricsText(withTimes) {
+  let s = '', prev = -1;
+  S.lines.forEach((l, i) => { if (i > 0 && l.st !== prev) s += '--- new stanza ---\n'; prev = l.st; s += i + ' | ' + (withTimes ? (l.time == null ? 'untimed' : fmtTime(l.time)) + ' | ' : '') + aiClean(l.text) + '\n'; });
+  return s;
+}
+function aiThumb(src) {
+  const k = Math.min(1, 512 / Math.max(src.width, src.height)), c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(src.width * k)); c.height = Math.max(1, Math.round(src.height * k));
+  c.getContext('2d').drawImage(src, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', 0.7).split(',')[1];
+}
+function aiGuard() {
+  if (!aiCfg.on) { toast('Turn on “Use AI” in the AI set-up first'); $('#aiPanel').open = true; return false; }
+  if (!aiCfg.key) { toast('Paste your API key in the AI set-up first'); $('#aiPanel').open = true; return false; }
+  if (!S.lines.length) { toast('Add lyrics first'); return false; }
+  return true;
+}
+function aiShow(lines) {
+  const o = $('#aiOut'); o.textContent = '';
+  lines.forEach(t => { const d = document.createElement('div'); d.className = 'mut'; d.style.margin = '4px 0'; d.textContent = t; o.append(d); });
+}
+$('#aiPlaceBtn').onclick = async () => {
+  if (!aiGuard()) return;
+  if (!extras.length) return toast('Add some pictures first (they are placed on the lyrics)');
+  if (!S.lines.some(l => l.time != null)) return toast('Do the tap-sync first, or load a timings file, so the lines have times');
+  const b = $('#aiPlaceBtn'); b.disabled = true; aiShow(['Looking at your pictures and lyrics…']);
+  try {
+    const sys = 'You are a thoughtful video editor placing pictures in a lyric video. You get the numbered lyric lines with their times, and some pictures. ' +
+      'For EACH picture decide the lyric line where it should begin (a line number from the list that has a time; prefer the first line of a stanza), and how it should change in. ' +
+      'Rules: spread the pictures over the whole song; keep the uploaded order unless a picture clearly suits a different part; a picture suits the meaning or mood of the lines it covers; ' +
+      'set "endLine" to null unless the picture should clearly stop earlier. For "transition" choose one of: fade (gentle, most songs), black (a big change of mood), slide, zoom, wipe (livelier moments). ' +
+      'Reply with ONLY JSON: {"pictures":[{"n":1,"startLine":0,"endLine":null,"transition":"fade","reason":"one short plain sentence"}]} with one entry per picture, n = the picture number.';
+    const content = [{ type: 'text', text: 'Lyric lines (line number | time | words):\n' + aiLyricsText(true) + '\nSong length: ' + fmtTime(duration) + '. There are ' + extras.length + ' pictures to place.' }];
+    extras.forEach((p, i) => { content.push({ type: 'text', text: 'Picture ' + (i + 1) + ' (' + p.name + '):' }); content.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: aiThumb(p.src) } }); });
+    const r = aiJson(await callClaude(sys, content, 1800)), out = [];
+    const timed = i => { for (let k = Math.max(0, i); k < S.lines.length; k++) if (S.lines[k].time != null) return k; return null; };
+    for (const e of r.pictures || []) {
+      const p = extras[(+e.n || 0) - 1]; if (!p) continue;
+      const sl = timed(Math.min(S.lines.length - 1, +e.startLine || 0)); if (sl == null) continue;
+      p.startLine = sl; p.endLine = (e.endLine != null && +e.endLine >= sl && +e.endLine < S.lines.length) ? +e.endLine : null;
+      p.trans = TRANS[e.transition] && e.transition !== 'auto' ? e.transition : null;
+      out.push('Picture ' + e.n + ': from line ' + (sl + 1) + ' · ' + (TRANS[p.trans] || 'default change') + (e.reason ? ' — ' + String(e.reason).slice(0, 160) : ''));
+    }
+    if (!out.length) throw new Error('the reply had no usable placements');
+    S.opt.slideMode = 'line'; save(); saveExtras(); renderPics(); aiShow(['Placed. Check the list above and change anything you like.'].concat(out));
+  } catch (e) { aiShow(['AI did not work this time (' + e.message + '). Your pictures are unchanged.']); }
+  b.disabled = false;
+};
+$('#aiIdeasBtn').onclick = async () => {
+  if (!aiGuard()) return;
+  const b = $('#aiIdeasBtn'); b.disabled = true; aiShow(['Thinking about your lyrics…']);
+  try {
+    const sys = 'You help a songwriter choose pictures for a lyric video. For EACH stanza give one picture idea that fits its meaning, plain and visual, and avoids showing identifiable real people. ' +
+      'Reply with ONLY JSON: {"stanzas":[{"n":1,"idea":"one short sentence","keywords":"3-5 search words for a free photo site","prompt":"one sentence prompt for an AI image maker"}]}, one entry per stanza in order.';
+    const r = aiJson(await callClaude(sys, 'Lyrics (line number | words), stanzas separated:\n' + aiLyricsText(false), 2200)), out = [];
+    for (const s of r.stanzas || []) out.push('Stanza ' + s.n + ': ' + String(s.idea || '').slice(0, 200) + '\n   Search: ' + String(s.keywords || '').slice(0, 100) + '\n   Image prompt: ' + String(s.prompt || '').slice(0, 260));
+    if (!out.length) throw new Error('the reply was empty');
+    const o = $('#aiOut'); o.textContent = '';
+    out.forEach(t => { const d = document.createElement('div'); d.className = 'mut'; d.style.cssText = 'margin:6px 0;white-space:pre-wrap;color:var(--ink)'; d.textContent = t; o.append(d); });
+    const cb = document.createElement('button'); cb.textContent = 'Copy all'; cb.onclick = () => { navigator.clipboard.writeText(out.join('\n\n')).then(() => toast('Copied'), () => toast('Could not copy')); }; o.append(cb);
+  } catch (e) { aiShow(['AI did not work this time (' + e.message + ').']); }
+  b.disabled = false;
+};
+
 /* ---------- slideshow pictures ---------- */
-function saveExtras() { idb.set('pics', extras.map(p => ({ blob: p.blob, name: p.name, dur: p.dur }))); }
-async function addExtra(file, dur) {
+function saveExtras() { idb.set('pics', extras.map(p => ({ blob: p.blob, name: p.name, dur: p.dur, startLine: p.startLine, endLine: p.endLine, trans: p.trans }))); }
+async function addExtra(file, dur, meta = {}) {
   const url = URL.createObjectURL(file), img = new Image(); img.src = url;
   try { await img.decode(); } catch (e) { URL.revokeObjectURL(url); toast('Cannot read ' + file.name); return false; }
-  extras.push(Object.assign({ blob: file, name: file.name, dur, url }, makePic(img)));
+  extras.push(Object.assign({ blob: file, name: file.name, dur, url, startLine: meta.startLine == null ? null : meta.startLine, endLine: meta.endLine == null ? null : meta.endLine, trans: meta.trans || null }, makePic(img)));
   return true;
 }
 function picRow(kind, i) {
@@ -1059,14 +1327,38 @@ function picRow(kind, i) {
   const nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = (isC ? 'Cover · ' : (i + 1) + '. ') + p.name;
   const d = document.createElement('input'); d.type = 'number'; d.min = 1; d.max = 600; d.step = 1; d.value = p.dur; d.dataset.a = 'dur'; d.setAttribute('aria-label', 'seconds');
   const sec = document.createElement('span'); sec.className = 'mut'; sec.textContent = 's';
+  if (!isC && S.opt.slideMode === 'line') {
+    r.classList.add('ln'); r.append(im, nm);
+    const opts = (withNone, none) => { let s = withNone ? '<option value="">' + none + '</option>' : '<option value="">Choose a line…</option>';
+      S.lines.forEach((l, k) => { const t = l.time == null ? 'not timed' : fmtTime(l.time); const tx = l.text.replace(/\{(ltr|rtl)\}/gi, '').trim().slice(0, 30);
+        s += '<option value="' + k + '">' + (k + 1) + '. ' + tx.replace(/</g, '&lt;') + ' · ' + t + '</option>'; }); return s; };
+    const box = document.createElement('div'); box.className = 'lsel';
+    box.innerHTML = '<label>Begins</label><select data-a="sl"></select><label>Ends</label><select data-a="el"></select>';
+    const sl = box.children[1], el = box.children[3]; sl.innerHTML = opts(false); el.innerHTML = opts(true, 'when the next picture begins');
+    sl.value = p.startLine == null ? '' : p.startLine; el.value = p.endLine == null ? '' : p.endLine;
+    for (const [a, t] of [['up', '▲'], ['down', '▼'], ['del', '✕']]) { const b = document.createElement('button'); b.dataset.a = a; b.textContent = t; if (a === 'del') b.className = 'dng'; r.append(b); }
+    r.append(box); return r;
+  }
+  if (isC && S.opt.slideMode === 'line') { nm.textContent = 'Cover · shows until the first picture begins'; r.append(im, nm); return r; }
   r.append(im, nm, d, sec);
   if (!isC) for (const [a, t] of [['up', '▲'], ['down', '▼'], ['del', '✕']]) { const b = document.createElement('button'); b.dataset.a = a; b.textContent = t; if (a === 'del') b.className = 'dng'; r.append(b); }
   return r;
 }
+function addTransSel(r, p) {
+  const d = document.createElement('div'); d.className = 'lsel'; r.classList.add('ln');
+  d.innerHTML = '<label style="min-width:90px">Change into it</label><select data-a="tr"><option value="">same as above</option>' + Object.keys(TRANS).map(k => '<option value="' + k + '">' + TRANS[k] + '</option>').join('') + '</select>';
+  d.children[1].value = p.trans || ''; r.append(d);
+}
 function renderPics() {
   const box = $('#picList'); box.textContent = '';
+  const lm = S.opt.slideMode === 'line'; $('#slideMode').value = S.opt.slideMode;
+  $('#lineLoad').style.display = lm ? '' : 'none';
+  const nT = S.lines.filter(l => l.time != null).length;
+  $('#lineInfo').textContent = S.lines.length ? S.lines.length + ' lines loaded, ' + nT + ' with a time. You can load a timings file here, so you only pick the line for each picture.' : 'No lines yet. Load a saved timings file here (the one from “Save timings”), then pick the line for each picture.';
+  $('#secRow').style.display = lm ? 'none' : ''; $('#loopRow').style.display = lm ? 'none' : '';
   if (coverPic) box.append(picRow('cover', 0));
-  extras.forEach((_, i) => box.append(picRow('extra', i)));
+  extras.forEach((p, i) => { const r = picRow('extra', i); addTransSel(r, p); box.append(r); });
+  $('#transSel').value = S.opt.trans; $('#transDur').value = S.opt.transDur; $('#transDV').textContent = S.opt.transDur.toFixed(1) + ' s';
   if (!coverPic && !extras.length) { const m = document.createElement('div'); m.className = 'mut'; m.textContent = 'Choose the cover in step 1, then add more pictures here.'; box.append(m); }
 }
 $('#picList').addEventListener('input', e => {
@@ -1075,6 +1367,25 @@ $('#picList').addEventListener('input', e => {
   if (r.dataset.k === 'cover') S.opt.coverDur = v; else extras[+r.dataset.i].dur = v;
   invalidatePlan(); save(); saveExtras();
 });
+$('#transSel').onchange = e => { S.opt.trans = e.target.value; save(); };
+$('#transDur').oninput = e => { S.opt.transDur = +e.target.value; $('#transDV').textContent = S.opt.transDur.toFixed(1) + ' s'; save(); };
+$('#picList').addEventListener('change', e => {
+  const s = e.target.closest('select[data-a]'); if (!s) return;
+  if (s.dataset.a === 'tr') { extras[+s.closest('.prow').dataset.i].trans = s.value || null; saveExtras(); return; }
+  const p = extras[+s.closest('.prow').dataset.i], v = s.value === '' ? null : +s.value;
+  if (s.dataset.a === 'sl') p.startLine = v; else p.endLine = v;
+  if (p.startLine != null && p.endLine != null && p.endLine < p.startLine) { toast('The end line is before the start line'); }
+  saveExtras();
+});
+$('#autoPlace').onclick = () => {
+  const sts = []; S.lines.forEach((l, i) => { if (S.lines[i].time != null && (i === 0 || l.st !== S.lines[i - 1].st)) sts.push(i); });
+  if (!extras.length) return toast('Add some pictures first');
+  if (sts.length < 2) return toast('Load lyrics with timings first');
+  const n = extras.length;
+  extras.forEach((p, k) => { p.startLine = sts[Math.min(sts.length - 1, Math.round((k + 1) * sts.length / (n + 1)))]; p.endLine = null; });
+  saveExtras(); renderPics(); toast('Pictures placed at stanza starts. Change any of them if you like.', 4000);
+};
+$('#slideMode').onchange = e => { S.opt.slideMode = e.target.value; save(); renderPics(); };
 $('#picList').addEventListener('click', e => {
   const b = e.target.closest('button[data-a]'); if (!b) return;
   const i = +b.closest('.prow').dataset.i, a = b.dataset.a;
@@ -1477,8 +1788,8 @@ function loop() {
   const a = await idb.get('audio'); if (a && a.blob) await setAudio(new File([a.blob], a.name || 'audio', { type: a.blob.type }), false);
   const c = await idb.get('cover'); if (c && c.blob) await setCover(new File([c.blob], c.name || 'cover', { type: c.blob.type }), false);
   const ex = await idb.get('pics');
-  if (Array.isArray(ex)) for (const e of ex) if (e && e.blob) await addExtra(new File([e.blob], e.name || 'picture', { type: e.blob.type }), e.dur || 12);
-  invalidatePlan(); renderPics();
+  if (Array.isArray(ex)) for (const e of ex) if (e && e.blob) await addExtra(new File([e.blob], e.name || 'picture', { type: e.blob.type }), e.dur || 12, e);
+  invalidatePlan(); renderPics(); aiRefreshUi();
   invalidateT(); applyShape(); renderList(); updateSyncLive(true);
   ensureFonts();
   requestAnimationFrame(loop);
