@@ -230,7 +230,7 @@ details summary{cursor:pointer;color:var(--acc);padding:4px 0}
     <label>How the pictures are timed</label>
     <select id="slideMode"><option value="secs">By seconds: each picture stays as long as you set</option><option value="line">By line: you choose the line where each picture begins and ends</option></select>
     <label>How one picture changes into the next</label>
-    <select id="transSel"><option value="fade">Crossfade</option><option value="black">Fade through black</option><option value="slide">Slide in</option><option value="zoom">Zoom in</option><option value="wipe">Wipe</option><option value="auto">Auto (smart): picks by how different the pictures look</option></select>
+    <select id="transSel"><option value="fade">Crossfade</option><option value="black">Fade through black</option><option value="slide">Slide in</option><option value="zoom">Zoom in</option><option value="wipe">Wipe</option><option value="auto">Auto (smart): picks by how different the pictures look</option><option value="mix">Mix: a different style for each picture</option></select>
     <label>Change takes: <span id="transDV"></span></label><input type="range" id="transDur" min="0.3" max="3" step="0.1">
     <div id="lineLoad"><div class="btns" style="margin-top:8px"><span class="file-btn"><button type="button">Load lyrics + timings (.json)</button><input type="file" id="loadProj2" accept=".json,application/json"></span></div>
     <div class="mut" id="lineInfo" style="margin:4px 0 6px"></div>
@@ -620,9 +620,11 @@ function getPlan() {
   if (!pl.length && coverPic) pl.push({ pic: coverPic, dur: 10 });
   return (_plan = pl);
 }
-const TRANS = { fade: 'Crossfade', black: 'Fade through black', slide: 'Slide in', zoom: 'Zoom in', wipe: 'Wipe', auto: 'Auto (smart)' };
+const TRANS = { fade: 'Crossfade', black: 'Fade through black', slide: 'Slide in', zoom: 'Zoom in', wipe: 'Wipe', auto: 'Auto (smart)', mix: 'Mix: a different style for each picture' };
+const MIXLIST = ['fade', 'slide', 'zoom', 'wipe', 'black'];
 function transFor(pic, before) {   // how the change INTO `pic` looks -> {st, d}
   let st = (pic && pic.trans) || S.opt.trans, d = S.opt.transDur;
+  if (st === 'mix') st = MIXLIST[Math.max(0, extras.indexOf(pic)) % MIXLIST.length];
   if (st === 'auto') {   // smart rule: very different brightness -> dip through black, otherwise a gentle crossfade
     const dl = Math.abs(((before && before.lum) ?? 0.5) - ((pic && pic.lum) ?? 0.5));
     if (dl > 0.3) { st = 'black'; d = Math.max(d, 1.4); } else { st = 'fade'; d = Math.max(d, 1.2); }
@@ -1288,7 +1290,7 @@ $('#aiPlaceBtn').onclick = async () => {
       const p = extras[(+e.n || 0) - 1]; if (!p) continue;
       const sl = timed(Math.min(S.lines.length - 1, +e.startLine || 0)); if (sl == null) continue;
       p.startLine = sl; p.endLine = (e.endLine != null && +e.endLine >= sl && +e.endLine < S.lines.length) ? +e.endLine : null;
-      p.trans = TRANS[e.transition] && e.transition !== 'auto' ? e.transition : null;
+      p.trans = TRANS[e.transition] && e.transition !== 'auto' && e.transition !== 'mix' ? e.transition : null;
       out.push('Picture ' + e.n + ': from line ' + (sl + 1) + ' · ' + (TRANS[p.trans] || 'default change') + (e.reason ? ' — ' + String(e.reason).slice(0, 160) : ''));
     }
     if (!out.length) throw new Error('the reply had no usable placements');
@@ -1346,7 +1348,7 @@ function picRow(kind, i) {
 }
 function addTransSel(r, p) {
   const d = document.createElement('div'); d.className = 'lsel'; r.classList.add('ln');
-  d.innerHTML = '<label style="min-width:90px">Change into it</label><select data-a="tr"><option value="">same as above</option>' + Object.keys(TRANS).map(k => '<option value="' + k + '">' + TRANS[k] + '</option>').join('') + '</select>';
+  d.innerHTML = '<label style="min-width:90px">Style for this picture</label><select data-a="tr"><option value="">same as above</option>' + Object.keys(TRANS).filter(k => k !== 'mix').map(k => '<option value="' + k + '">' + TRANS[k] + '</option>').join('') + '</select>';
   d.children[1].value = p.trans || ''; r.append(d);
 }
 function renderPics() {
