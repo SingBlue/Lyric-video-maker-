@@ -229,6 +229,15 @@ details summary{cursor:pointer;color:var(--acc);padding:4px 0}
     <p class="mut" style="margin:0 0 6px">The cover shows full-size at the start and at the end. While the words play, these pictures take turns, each staying as long as you set.</p>
     <label>How the pictures are timed</label>
     <select id="slideMode"><option value="secs">By seconds: each picture stays as long as you set</option><option value="line">By line: you choose the line where each picture begins and ends</option><option value="time">By time: you type when each picture begins and ends (like 5:00 to 5:16)</option></select>
+    <div id="timeLoad" style="display:none">
+      <details id="tlDet" style="margin:8px 0"><summary style="cursor:pointer"><b>Paste a timeline list</b> <span class="mut">(optional, fills in all the times at once)</span></summary>
+      <label>One picture per line, in the same order as your pictures</label>
+      <textarea id="tlText" rows="6" placeholder="6 2:50–2:59 The ailing father&#10;7 2:59–3:05 His wife pleads&#10;8 3:05–3:25 Father explains" style="width:100%;font-size:14px"></textarea>
+      <div class="btns"><button id="tlApply" class="pri" type="button">Fill in the times from this list</button></div>
+      <div class="mut" id="tlMsg" style="margin:4px 0 8px"></div>
+      </details>
+      <div class="mut" style="margin:0 0 6px">Or type each picture's Begins, Ends or Lasts yourself below. Both ways work together.</div>
+    </div>
     <label>How one picture changes into the next</label>
     <select id="transSel"><option value="fade">Crossfade</option><option value="black">Fade through black</option><option value="slide">Slide in</option><option value="zoom">Zoom in</option><option value="wipe">Wipe</option><option value="auto">Auto (smart): picks by how different the pictures look</option><option value="mix">Mix: a different style for each picture</option></select>
     <label>Change takes: <span id="transDV"></span></label><input type="range" id="transDur" min="0.3" max="3" step="0.1">
@@ -1120,7 +1129,7 @@ $('#saveProj').onclick = async () => {
   try {
     const o = JSON.parse(projectJSON()); o.kind = 'lyric-video-project';
     o.pics = { cover: coverBlob ? { name: coverName, data: await b2d(coverBlob) } : null, extras: [] };
-    for (const p of extras) o.pics.extras.push({ name: p.name, dur: p.dur, startLine: p.startLine, endLine: p.endLine, startSec: p.startSec, endSec: p.endSec, trans: p.trans, data: await b2d(p.blob) });
+    for (const p of extras) o.pics.extras.push({ name: p.name, dur: p.dur, startLine: p.startLine, endLine: p.endLine, startSec: p.startSec, endSec: p.endSec, label: p.label, trans: p.trans, data: await b2d(p.blob) });
     if ($('#projAudio').checked && audioBlob) o.audio = { name: audioName, data: await b2d(audioBlob) };
     const blob = new Blob([JSON.stringify(o)], { type: 'application/json' });
     download(blob, safeName() + '.project.json'); toast('Project saved · ' + (blob.size / 1048576).toFixed(1) + ' MB', 3500);
@@ -1320,12 +1329,25 @@ $('#aiIdeasBtn').onclick = async () => {
 };
 
 /* ---------- slideshow pictures ---------- */
-function saveExtras() { idb.set('pics', extras.map(p => ({ blob: p.blob, name: p.name, dur: p.dur, startLine: p.startLine, endLine: p.endLine, startSec: p.startSec, endSec: p.endSec, trans: p.trans }))); }
+function saveExtras() { idb.set('pics', extras.map(p => ({ blob: p.blob, name: p.name, dur: p.dur, startLine: p.startLine, endLine: p.endLine, startSec: p.startSec, endSec: p.endSec, label: p.label, trans: p.trans }))); }
 async function addExtra(file, dur, meta = {}) {
   const url = URL.createObjectURL(file), img = new Image(); img.src = url;
   try { await img.decode(); } catch (e) { URL.revokeObjectURL(url); toast('Cannot read ' + file.name); return false; }
-  extras.push(Object.assign({ blob: file, name: file.name, dur, url, startLine: meta.startLine == null ? null : meta.startLine, endLine: meta.endLine == null ? null : meta.endLine, startSec: meta.startSec == null ? null : meta.startSec, endSec: meta.endSec == null ? null : meta.endSec, trans: meta.trans || null }, makePic(img)));
+  extras.push(Object.assign({ blob: file, name: file.name, dur, url, startLine: meta.startLine == null ? null : meta.startLine, endLine: meta.endLine == null ? null : meta.endLine, startSec: meta.startSec == null ? null : meta.startSec, endSec: meta.endSec == null ? null : meta.endSec, label: meta.label || '', trans: meta.trans || null }, makePic(img)));
   return true;
+}
+// By-time mode: the next picture begins where this one ends (unless you set it yourself)
+function chainNext(i, oldEnd) {
+  while (true) {
+    const p = extras[i], nx = extras[i + 1];
+    if (!nx || p.endSec == null) return;
+    if (!(nx.startSec == null || (oldEnd != null && Math.abs(nx.startSec - oldEnd) < 1e-6))) return;
+    const nS = nx.startSec, nE = nx.endSec;
+    nx.startSec = p.endSec;
+    if (nE != null) nx.endSec = nS != null ? nE + (p.endSec - nS) : nE;
+    if (nx.endSec != null && nx.endSec <= nx.startSec) nx.endSec = null;
+    oldEnd = nE; i++;
+  }
 }
 function parseTimeStr(s) {
   s = String(s || '').trim().replace(',', '.'); if (!s) return null;
@@ -1337,7 +1359,7 @@ function picRow(kind, i) {
   const isC = kind === 'cover', p = isC ? { name: coverName || 'cover', url: coverUrl, dur: S.opt.coverDur } : extras[i];
   const r = document.createElement('div'); r.className = 'prow' + (isC && !S.opt.slideCover ? ' off' : ''); r.dataset.k = kind; r.dataset.i = i;
   const im = document.createElement('img'); im.src = p.url || ''; im.alt = '';
-  const nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = (isC ? 'Cover · ' : (i + 1) + '. ') + p.name;
+  const nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = (isC ? 'Cover · ' : (i + 1) + '. ') + (p.label || p.name);
   const d = document.createElement('input'); d.type = 'number'; d.min = 1; d.max = 600; d.step = 1; d.value = p.dur; d.dataset.a = 'dur'; d.setAttribute('aria-label', 'seconds');
   const sec = document.createElement('span'); sec.className = 'mut'; sec.textContent = 's';
   if (!isC && S.opt.slideMode === 'line') {
@@ -1380,6 +1402,7 @@ function renderPics() {
   $('#lineLoad').style.display = lm ? '' : 'none';
   const nT = S.lines.filter(l => l.time != null).length;
   $('#lineInfo').textContent = S.lines.length ? S.lines.length + ' lines loaded, ' + nT + ' with a time. You can load a timings file here, so you only pick the line for each picture.' : 'No lines yet. Load a saved timings file here (the one from “Save timings”), then pick the line for each picture.';
+  $('#timeLoad').style.display = tm ? '' : 'none';
   $('#secRow').style.display = lm || tm ? 'none' : ''; $('#loopRow').style.display = lm || tm ? 'none' : '';
   if (coverPic) box.append(picRow('cover', 0));
   extras.forEach((p, i) => { const r = picRow('extra', i); addTransSel(r, p); box.append(r); });
@@ -1399,11 +1422,13 @@ $('#picList').addEventListener('change', e => {
   if (ti) {
     const p = extras[+ti.closest('.prow').dataset.i], a = ti.dataset.a, v = parseTimeStr(ti.value);
     if (Number.isNaN(v)) { toast('Type a time like 5:00 or 5:16.5'); renderPics(); return; }
+    const pi = +ti.closest('.prow').dataset.i, oldEnd = p.endSec;
     const oldDur = p.startSec != null && p.endSec != null && p.endSec > p.startSec ? p.endSec - p.startSec : null;
     if (a === 'ts') { p.startSec = v; if (v != null && oldDur != null) p.endSec = v + oldDur; }
     else if (a === 'te') p.endSec = v;
     else { if (v == null) p.endSec = null; else if (p.startSec != null) p.endSec = p.startSec + v; else { toast('Set when it begins first'); renderPics(); return; } }
     if (p.startSec != null && p.endSec != null && p.endSec <= p.startSec) { toast('The end must be after the beginning'); p.endSec = null; }
+    chainNext(pi, oldEnd);
     saveExtras(); renderPics(); return;
   }
   const s = e.target.closest('select[data-a]'); if (!s) return;
@@ -1421,11 +1446,27 @@ $('#autoPlace').onclick = () => {
   extras.forEach((p, k) => { p.startLine = sts[Math.min(sts.length - 1, Math.round((k + 1) * sts.length / (n + 1)))]; p.endLine = null; });
   saveExtras(); renderPics(); toast('Pictures placed at stanza starts. Change any of them if you like.', 4000);
 };
+$('#tlApply').onclick = () => {
+  const re = /(\d{1,2}(?::\d{2}){1,2}(?:[.,]\d+)?)\s*(?:–|—|−|-|to)\s*(\d{1,2}(?::\d{2}){1,2}(?:[.,]\d+)?)/i, rows = [];
+  for (const raw of $('#tlText').value.split(/\r?\n/)) {
+    const m = raw.match(re); if (!m) continue;
+    const st = parseTimeStr(m[1]), en = parseTimeStr(m[2]); if (!isFinite(st) || !isFinite(en) || en <= st) continue;
+    const pre = raw.slice(0, m.index).trim(), post = raw.slice(m.index + m[0].length).trim();
+    rows.push({ st, en, label: (pre ? pre + ' · ' : '') + post });
+  }
+  const msg = $('#tlMsg');
+  if (!rows.length) { msg.textContent = 'No times found. Each line needs a time range like 2:50–2:59.'; return; }
+  if (!extras.length) { msg.textContent = 'Add your pictures first (in order), then fill in the times.'; return; }
+  const n = Math.min(rows.length, extras.length);
+  for (let k = 0; k < n; k++) { const p = extras[k], r = rows[k]; p.startSec = r.st; p.endSec = r.en; p.label = r.label; }
+  saveExtras(); renderPics();
+  msg.textContent = 'Filled in ' + n + ' picture' + (n > 1 ? 's' : '') + '.' + (rows.length > extras.length ? ' Your list has ' + rows.length + ' lines but only ' + extras.length + ' pictures. Add ' + (rows.length - extras.length) + ' more and press the button again.' : '') + (extras.length > rows.length ? ' ' + (extras.length - rows.length) + ' picture(s) at the end have no line in your list.' : '');
+};
 $('#slideMode').onchange = e => { S.opt.slideMode = e.target.value; save(); renderPics(); };
 $('#picList').addEventListener('click', e => {
   const b = e.target.closest('button[data-a]'); if (!b) return;
   const i = +b.closest('.prow').dataset.i, a = b.dataset.a;
-  if (a === 'nowS' || a === 'nowE') { const p = extras[i], now = Math.round(aud.currentTime * 10) / 10; if (a === 'nowS') p.startSec = now; else p.endSec = now > (p.startSec ?? -1) ? now : p.endSec; saveExtras(); renderPics(); return; }
+  if (a === 'nowS' || a === 'nowE') { const p = extras[i], now = Math.round(aud.currentTime * 10) / 10; const oe = p.endSec; if (a === 'nowS') { p.startSec = now; } else p.endSec = now > (p.startSec ?? -1) ? now : p.endSec; chainNext(i, oe); saveExtras(); renderPics(); return; }
   if (a === 'del') { URL.revokeObjectURL(extras[i].url); extras.splice(i, 1); }
   else if (a === 'up' && i > 0) [extras[i - 1], extras[i]] = [extras[i], extras[i - 1]];
   else if (a === 'down' && i < extras.length - 1) [extras[i + 1], extras[i]] = [extras[i], extras[i + 1]];
