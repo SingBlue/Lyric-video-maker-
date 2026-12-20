@@ -233,6 +233,7 @@ details summary{cursor:pointer;color:var(--acc);padding:4px 0}
       <details id="tlDet" style="margin:8px 0"><summary style="cursor:pointer"><b>Paste a timeline list</b> <span class="mut">(optional, fills in all the times at once)</span></summary>
       <label>One picture per line, in the same order as your pictures</label>
       <textarea id="tlText" rows="6" placeholder="6 2:50–2:59 The ailing father&#10;7 2:59–3:05 His wife pleads&#10;8 3:05–3:25 Father explains" style="width:100%;font-size:14px"></textarea>
+      <label>The first line of the list is for picture number</label><input type="number" id="tlStart" min="1" value="1" style="width:90px">
       <div class="btns"><button id="tlApply" class="pri" type="button">Fill in the times from this list</button></div>
       <div class="mut" id="tlMsg" style="margin:4px 0 8px"></div>
       </details>
@@ -1447,20 +1448,28 @@ $('#autoPlace').onclick = () => {
   saveExtras(); renderPics(); toast('Pictures placed at stanza starts. Change any of them if you like.', 4000);
 };
 $('#tlApply').onclick = () => {
-  const re = /(\d{1,2}(?::\d{2}){1,2}(?:[.,]\d+)?)\s*(?:–|—|−|-|to)\s*(\d{1,2}(?::\d{2}){1,2}(?:[.,]\d+)?)/i, rows = [];
+  const re = /(\d{1,2}(?::\d{2}){1,2}(?:[.,]\d+)?)\s*(?:–|—|−|-|to)\s*(\d{1,2}(?::\d{2}){1,2}(?:[.,]\d+)?)/i, rows = [], skipped = [];
   for (const raw of $('#tlText').value.split(/\r?\n/)) {
-    const m = raw.match(re); if (!m) continue;
-    const st = parseTimeStr(m[1]), en = parseTimeStr(m[2]); if (!isFinite(st) || !isFinite(en) || en <= st) continue;
-    const pre = raw.slice(0, m.index).trim(), post = raw.slice(m.index + m[0].length).trim();
+    if (!raw.trim()) continue;
+    let m = raw.match(re), st, en = null, len;
+    if (m) { st = parseTimeStr(m[1]); en = parseTimeStr(m[2]); len = m[0].length; if (!isFinite(st) || !isFinite(en) || en <= st) { skipped.push(raw.trim().slice(0, 40)); continue; } }
+    else {   // a line with only one time: the picture begins there and stays until the next one begins
+      m = raw.match(/(\d{1,2}(?::\d{2}){1,2}(?:[.,]\d+)?)/);
+      if (!m) { skipped.push(raw.trim().slice(0, 40)); continue; }
+      st = parseTimeStr(m[1]); len = m[0].length; if (!isFinite(st)) { skipped.push(raw.trim().slice(0, 40)); continue; }
+    }
+    const pre = raw.slice(0, m.index).trim(), post = raw.slice(m.index + len).trim();
     rows.push({ st, en, label: (pre ? pre + ' · ' : '') + post });
   }
   const msg = $('#tlMsg');
   if (!rows.length) { msg.textContent = 'No times found. Each line needs a time range like 2:50–2:59.'; return; }
   if (!extras.length) { msg.textContent = 'Add your pictures first (in order), then fill in the times.'; return; }
-  const n = Math.min(rows.length, extras.length);
-  for (let k = 0; k < n; k++) { const p = extras[k], r = rows[k]; p.startSec = r.st; p.endSec = r.en; p.label = r.label; }
+  const s0 = Math.max(0, (parseInt($('#tlStart').value, 10) || 1) - 1);
+  if (s0 >= extras.length) { msg.textContent = 'You have only ' + extras.length + ' pictures, so it cannot start at picture ' + (s0 + 1) + '.'; return; }
+  const n = Math.min(rows.length, extras.length - s0);
+  for (let k = 0; k < n; k++) { const p = extras[s0 + k], r = rows[k]; p.startSec = r.st; p.endSec = r.en; p.label = r.label; }
   saveExtras(); renderPics();
-  msg.textContent = 'Filled in ' + n + ' picture' + (n > 1 ? 's' : '') + '.' + (rows.length > extras.length ? ' Your list has ' + rows.length + ' lines but only ' + extras.length + ' pictures. Add ' + (rows.length - extras.length) + ' more and press the button again.' : '') + (extras.length > rows.length ? ' ' + (extras.length - rows.length) + ' picture(s) at the end have no line in your list.' : '');
+  msg.textContent = 'Filled in pictures ' + (s0 + 1) + ' to ' + (s0 + n) + ' (' + n + ' lines used).' + (rows.length > n ? ' Your list has ' + rows.length + ' lines, so ' + (rows.length - n) + ' had no picture left. Add more pictures and press the button again.' : '') + (s0 + n < extras.length ? ' Pictures ' + (s0 + n + 1) + ' to ' + extras.length + ' were not changed.' : '') + (skipped.length ? ' SKIPPED ' + skipped.length + ' line(s) with no time: ' + skipped.slice(0, 4).join(' | ') + (skipped.length > 4 ? ' …' : '') : '');
 };
 $('#slideMode').onchange = e => { S.opt.slideMode = e.target.value; save(); renderPics(); };
 $('#picList').addEventListener('click', e => {
