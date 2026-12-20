@@ -1357,9 +1357,9 @@ function picRow(kind, i) {
     for (const [a, t] of [['up', '▲'], ['down', '▼'], ['del', '✕']]) { const b = document.createElement('button'); b.dataset.a = a; b.textContent = t; if (a === 'del') b.className = 'dng'; r.append(b); }
     const box = document.createElement('div'); box.className = 'lsel'; box.style.flexWrap = 'wrap';
     const dur = p.startSec != null && p.endSec != null && p.endSec > p.startSec ? +(p.endSec - p.startSec).toFixed(1) : '';
-    box.innerHTML = '<label>Begins</label><input type="text" inputmode="decimal" data-a="ts" placeholder="m:ss" style="width:84px;padding:8px 6px"><button data-a="nowS" type="button" title="use the preview position">⏱</button>' +
-      '<label>Ends</label><input type="text" inputmode="decimal" data-a="te" placeholder="m:ss" style="width:84px;padding:8px 6px"><button data-a="nowE" type="button" title="use the preview position">⏱</button>' +
-      '<label>Lasts</label><input type="text" inputmode="decimal" data-a="td" placeholder="sec" style="width:70px;padding:8px 6px"><span class="mut">s</span>';
+    box.innerHTML = '<label>Begins</label><input type="text" inputmode="text" autocapitalize="off" autocomplete="off" data-a="ts" placeholder="m:ss" style="width:84px;padding:8px 6px"><button data-a="nowS" type="button" title="use the preview position">⏱</button>' +
+      '<label>Ends</label><input type="text" inputmode="text" autocapitalize="off" autocomplete="off" data-a="te" placeholder="m:ss" style="width:84px;padding:8px 6px"><button data-a="nowE" type="button" title="use the preview position">⏱</button>' +
+      '<label>Lasts</label><input type="text" inputmode="text" autocapitalize="off" autocomplete="off" data-a="td" placeholder="sec" style="width:70px;padding:8px 6px"><span class="mut">s</span>';
     const q = a => box.querySelector('[data-a=' + a + ']'); q('ts').value = fmtIn(p.startSec); q('te').value = fmtIn(p.endSec); q('td').value = dur;
     r.append(box); return r;
   }
