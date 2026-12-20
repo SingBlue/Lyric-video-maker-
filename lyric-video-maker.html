@@ -228,7 +228,7 @@ details summary{cursor:pointer;color:var(--acc);padding:4px 0}
     <h2>Pictures (slideshow)</h2>
     <p class="mut" style="margin:0 0 6px">The cover shows full-size at the start and at the end. While the words play, these pictures take turns, each staying as long as you set.</p>
     <label>How the pictures are timed</label>
-    <select id="slideMode"><option value="secs">By seconds: each picture stays as long as you set</option><option value="line">By line: you choose the line where each picture begins and ends</option></select>
+    <select id="slideMode"><option value="secs">By seconds: each picture stays as long as you set</option><option value="line">By line: you choose the line where each picture begins and ends</option><option value="time">By time: you type when each picture begins and ends (like 5:00 to 5:16)</option></select>
     <label>How one picture changes into the next</label>
     <select id="transSel"><option value="fade">Crossfade</option><option value="black">Fade through black</option><option value="slide">Slide in</option><option value="zoom">Zoom in</option><option value="wipe">Wipe</option><option value="auto">Auto (smart): picks by how different the pictures look</option><option value="mix">Mix: a different style for each picture</option></select>
     <label>Change takes: <span id="transDV"></span></label><input type="range" id="transDur" min="0.3" max="3" step="0.1">
@@ -653,10 +653,15 @@ function slideAtLines(t, T) {   // -> same shape as slideAt, but with the pictur
   const base = coverPic && S.opt.slideCover ? coverPic : null;
   const ents = [];
   for (const p of extras) {
-    if (p.startLine == null || p.startLine >= S.lines.length) continue;
-    const st = T.t[p.startLine]; if (st == null) continue;
-    let en = Infinity;
-    if (p.endLine != null && p.endLine >= p.startLine) en = T.t[p.endLine + 1] != null && p.endLine + 1 < S.lines.length ? T.t[p.endLine + 1] : T.outro;
+    let st, en = Infinity;
+    if (S.opt.slideMode === 'time') {
+      if (p.startSec == null) continue; st = p.startSec;
+      if (p.endSec != null && p.endSec > st) en = p.endSec;
+    } else {
+      if (p.startLine == null || p.startLine >= S.lines.length) continue;
+      st = T.t[p.startLine]; if (st == null) continue;
+      if (p.endLine != null && p.endLine >= p.startLine) en = T.t[p.endLine + 1] != null && p.endLine + 1 < S.lines.length ? T.t[p.endLine + 1] : T.outro;
+    }
     ents.push({ pic: p, st, en });
   }
   ents.sort((a, b) => a.st - b.st);
@@ -829,7 +834,7 @@ function drawCredits(ctx, a) {
 }
 function drawScene(ctx, t, T) {   // the picture layer for the chosen layout (slideshow + backdrop)
   const o = S.opt, G = geom(), DW = designW(), plan = getPlan();
-  const sl = o.slideMode === 'line' ? slideAtLines(t, T) : slideAt(Math.max(0, t - T.fadeStart));
+  const sl = o.slideMode !== 'secs' ? slideAtLines(t, T) : slideAt(Math.max(0, t - T.fadeStart));
   if (!sl) { ctx.fillStyle = '#14110e'; ctx.fillRect(0, 0, DW, 1080); return; }
   const pl = sl.line ? _linePlan : plan, A = pl[sl.a].pic, B = sl.b != null && sl.mix > 0 ? pl[sl.b].pic : null;
   const R = o.layout === 'split' ? G.pic : { x: 0, y: 0, w: DW, h: 1080 };
@@ -1115,7 +1120,7 @@ $('#saveProj').onclick = async () => {
   try {
     const o = JSON.parse(projectJSON()); o.kind = 'lyric-video-project';
     o.pics = { cover: coverBlob ? { name: coverName, data: await b2d(coverBlob) } : null, extras: [] };
-    for (const p of extras) o.pics.extras.push({ name: p.name, dur: p.dur, startLine: p.startLine, endLine: p.endLine, trans: p.trans, data: await b2d(p.blob) });
+    for (const p of extras) o.pics.extras.push({ name: p.name, dur: p.dur, startLine: p.startLine, endLine: p.endLine, startSec: p.startSec, endSec: p.endSec, trans: p.trans, data: await b2d(p.blob) });
     if ($('#projAudio').checked && audioBlob) o.audio = { name: audioName, data: await b2d(audioBlob) };
     const blob = new Blob([JSON.stringify(o)], { type: 'application/json' });
     download(blob, safeName() + '.project.json'); toast('Project saved · ' + (blob.size / 1048576).toFixed(1) + ' MB', 3500);
@@ -1315,13 +1320,19 @@ $('#aiIdeasBtn').onclick = async () => {
 };
 
 /* ---------- slideshow pictures ---------- */
-function saveExtras() { idb.set('pics', extras.map(p => ({ blob: p.blob, name: p.name, dur: p.dur, startLine: p.startLine, endLine: p.endLine, trans: p.trans }))); }
+function saveExtras() { idb.set('pics', extras.map(p => ({ blob: p.blob, name: p.name, dur: p.dur, startLine: p.startLine, endLine: p.endLine, startSec: p.startSec, endSec: p.endSec, trans: p.trans }))); }
 async function addExtra(file, dur, meta = {}) {
   const url = URL.createObjectURL(file), img = new Image(); img.src = url;
   try { await img.decode(); } catch (e) { URL.revokeObjectURL(url); toast('Cannot read ' + file.name); return false; }
-  extras.push(Object.assign({ blob: file, name: file.name, dur, url, startLine: meta.startLine == null ? null : meta.startLine, endLine: meta.endLine == null ? null : meta.endLine, trans: meta.trans || null }, makePic(img)));
+  extras.push(Object.assign({ blob: file, name: file.name, dur, url, startLine: meta.startLine == null ? null : meta.startLine, endLine: meta.endLine == null ? null : meta.endLine, startSec: meta.startSec == null ? null : meta.startSec, endSec: meta.endSec == null ? null : meta.endSec, trans: meta.trans || null }, makePic(img)));
   return true;
 }
+function parseTimeStr(s) {
+  s = String(s || '').trim().replace(',', '.'); if (!s) return null;
+  const parts = s.split(':'); if (parts.length > 3 || parts.some(x => x === '' || !/^\d+(\.\d+)?$/.test(x))) return NaN;
+  return parts.reduce((a, x) => a * 60 + parseFloat(x), 0);
+}
+function fmtIn(sec) { if (sec == null) return ''; const m = Math.floor(sec / 60), s = sec - m * 60; return m + ':' + (Number.isInteger(+s.toFixed(1)) ? String(Math.round(s)).padStart(2, '0') : s.toFixed(1).padStart(4, '0')); }
 function picRow(kind, i) {
   const isC = kind === 'cover', p = isC ? { name: coverName || 'cover', url: coverUrl, dur: S.opt.coverDur } : extras[i];
   const r = document.createElement('div'); r.className = 'prow' + (isC && !S.opt.slideCover ? ' off' : ''); r.dataset.k = kind; r.dataset.i = i;
@@ -1341,6 +1352,18 @@ function picRow(kind, i) {
     for (const [a, t] of [['up', '▲'], ['down', '▼'], ['del', '✕']]) { const b = document.createElement('button'); b.dataset.a = a; b.textContent = t; if (a === 'del') b.className = 'dng'; r.append(b); }
     r.append(box); return r;
   }
+  if (!isC && S.opt.slideMode === 'time') {
+    r.classList.add('ln'); r.append(im, nm);
+    for (const [a, t] of [['up', '▲'], ['down', '▼'], ['del', '✕']]) { const b = document.createElement('button'); b.dataset.a = a; b.textContent = t; if (a === 'del') b.className = 'dng'; r.append(b); }
+    const box = document.createElement('div'); box.className = 'lsel'; box.style.flexWrap = 'wrap';
+    const dur = p.startSec != null && p.endSec != null && p.endSec > p.startSec ? +(p.endSec - p.startSec).toFixed(1) : '';
+    box.innerHTML = '<label>Begins</label><input type="text" inputmode="decimal" data-a="ts" placeholder="m:ss" style="width:84px;padding:8px 6px"><button data-a="nowS" type="button" title="use the preview position">⏱</button>' +
+      '<label>Ends</label><input type="text" inputmode="decimal" data-a="te" placeholder="m:ss" style="width:84px;padding:8px 6px"><button data-a="nowE" type="button" title="use the preview position">⏱</button>' +
+      '<label>Lasts</label><input type="text" inputmode="decimal" data-a="td" placeholder="sec" style="width:70px;padding:8px 6px"><span class="mut">s</span>';
+    const q = a => box.querySelector('[data-a=' + a + ']'); q('ts').value = fmtIn(p.startSec); q('te').value = fmtIn(p.endSec); q('td').value = dur;
+    r.append(box); return r;
+  }
+  if (isC && S.opt.slideMode === 'time') { nm.textContent = 'Cover · shows until the first picture begins'; r.append(im, nm); return r; }
   if (isC && S.opt.slideMode === 'line') { nm.textContent = 'Cover · shows until the first picture begins'; r.append(im, nm); return r; }
   r.append(im, nm, d, sec);
   if (!isC) for (const [a, t] of [['up', '▲'], ['down', '▼'], ['del', '✕']]) { const b = document.createElement('button'); b.dataset.a = a; b.textContent = t; if (a === 'del') b.className = 'dng'; r.append(b); }
@@ -1353,11 +1376,11 @@ function addTransSel(r, p) {
 }
 function renderPics() {
   const box = $('#picList'); box.textContent = '';
-  const lm = S.opt.slideMode === 'line'; $('#slideMode').value = S.opt.slideMode;
+  const lm = S.opt.slideMode === 'line', tm = S.opt.slideMode === 'time'; $('#slideMode').value = S.opt.slideMode;
   $('#lineLoad').style.display = lm ? '' : 'none';
   const nT = S.lines.filter(l => l.time != null).length;
   $('#lineInfo').textContent = S.lines.length ? S.lines.length + ' lines loaded, ' + nT + ' with a time. You can load a timings file here, so you only pick the line for each picture.' : 'No lines yet. Load a saved timings file here (the one from “Save timings”), then pick the line for each picture.';
-  $('#secRow').style.display = lm ? 'none' : ''; $('#loopRow').style.display = lm ? 'none' : '';
+  $('#secRow').style.display = lm || tm ? 'none' : ''; $('#loopRow').style.display = lm || tm ? 'none' : '';
   if (coverPic) box.append(picRow('cover', 0));
   extras.forEach((p, i) => { const r = picRow('extra', i); addTransSel(r, p); box.append(r); });
   $('#transSel').value = S.opt.trans; $('#transDur').value = S.opt.transDur; $('#transDV').textContent = S.opt.transDur.toFixed(1) + ' s';
@@ -1372,6 +1395,17 @@ $('#picList').addEventListener('input', e => {
 $('#transSel').onchange = e => { S.opt.trans = e.target.value; save(); };
 $('#transDur').oninput = e => { S.opt.transDur = +e.target.value; $('#transDV').textContent = S.opt.transDur.toFixed(1) + ' s'; save(); };
 $('#picList').addEventListener('change', e => {
+  const ti = e.target.closest('input[data-a=ts],input[data-a=te],input[data-a=td]');
+  if (ti) {
+    const p = extras[+ti.closest('.prow').dataset.i], a = ti.dataset.a, v = parseTimeStr(ti.value);
+    if (Number.isNaN(v)) { toast('Type a time like 5:00 or 5:16.5'); renderPics(); return; }
+    const oldDur = p.startSec != null && p.endSec != null && p.endSec > p.startSec ? p.endSec - p.startSec : null;
+    if (a === 'ts') { p.startSec = v; if (v != null && oldDur != null) p.endSec = v + oldDur; }
+    else if (a === 'te') p.endSec = v;
+    else { if (v == null) p.endSec = null; else if (p.startSec != null) p.endSec = p.startSec + v; else { toast('Set when it begins first'); renderPics(); return; } }
+    if (p.startSec != null && p.endSec != null && p.endSec <= p.startSec) { toast('The end must be after the beginning'); p.endSec = null; }
+    saveExtras(); renderPics(); return;
+  }
   const s = e.target.closest('select[data-a]'); if (!s) return;
   if (s.dataset.a === 'tr') { extras[+s.closest('.prow').dataset.i].trans = s.value || null; saveExtras(); return; }
   const p = extras[+s.closest('.prow').dataset.i], v = s.value === '' ? null : +s.value;
@@ -1391,6 +1425,7 @@ $('#slideMode').onchange = e => { S.opt.slideMode = e.target.value; save(); rend
 $('#picList').addEventListener('click', e => {
   const b = e.target.closest('button[data-a]'); if (!b) return;
   const i = +b.closest('.prow').dataset.i, a = b.dataset.a;
+  if (a === 'nowS' || a === 'nowE') { const p = extras[i], now = Math.round(aud.currentTime * 10) / 10; if (a === 'nowS') p.startSec = now; else p.endSec = now > (p.startSec ?? -1) ? now : p.endSec; saveExtras(); renderPics(); return; }
   if (a === 'del') { URL.revokeObjectURL(extras[i].url); extras.splice(i, 1); }
   else if (a === 'up' && i > 0) [extras[i - 1], extras[i]] = [extras[i], extras[i - 1]];
   else if (a === 'down' && i < extras.length - 1) [extras[i + 1], extras[i]] = [extras[i], extras[i + 1]];
